@@ -203,6 +203,9 @@ fun runTestsWith (allTests: tcase list) (cmdLineOptions: string list) : unit =
       else reject (fn (TC (name,_)) =>
                       List.exists (fn f => String.isSubstring f name) exclude)
                   filteredTests
+    val _ = if null tests
+            then raise Fail "No test cases selected, failing suite."
+            else ()
     val results = map (if verbose
                        then runTestVerbose
                        else if progress
