@@ -12,8 +12,7 @@ signature ASSERT = sig
   val T : (unit -> assertion) -> tcase
   val Pending : string -> (unit -> assertion) -> tcase
   val succeed : string -> assertion
-  val fail : string -> assertion
-  val fail' : string -> string -> assertion
+  val flunk : string -> assertion
 
   val ==  : (''a * ''a)             -> assertion
   val === : (''a * ''a) -> ''a show -> assertion
@@ -28,7 +27,9 @@ signature ASSERT = sig
   val != : (exn * (unit -> 'z))      -> assertion
 
   val =?= : (''a * ''a) -> ''a
-  val =??= : (''a * ''a) -> (''a show) -> ''a
+  val =??= : (''a * ''a) -> ''a show -> ''a
+
+  val all : (unit -> assertion) list -> assertion
 
   val runTest : tcase -> testresult
   val runTests : tcase list -> unit
@@ -38,6 +39,7 @@ signature ASSERT = sig
   val addTests : string -> tcase list -> unit
   val runKnownTests : unit -> unit;
 end
+
 ```
 
 ___________________________________________________
@@ -426,18 +428,17 @@ val t1 = TC ("", fn): tcase
 val it = ("OK \n\treals are equal = reals are equal\n", true): testresult
 ```
 
-### fail (msg : string)
+### flunk (msg : string)
 
 The counterpart to `succeed`. Makes a test fail when executed.
 
 ```
 > val t2 = T (fn () => if Real.==(Real.*(2.0, 2.0), 5.0)
                        then succeed "reals are equal"
-                       else fail "reals not equal");
+                       else flunk "reals not equal");
 val t2 = TC ("", fn): tcase
 > runTest t2;
-val it = ("FAILED \n\treals not equal <> ~explicit fail~\n", false):
-   testresult
+val it = ("FAILED \n\tmsg:  <reals not equal>\n\n", false): testresult
 ```
 
 ### (left : ''a) == (right : ''a)

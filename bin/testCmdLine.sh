@@ -17,7 +17,7 @@ assert () {
 
 
 verbose_run=$(./bin/exampleTestSuite --verbose | awk '/OK/ {print} ; END { print NR }')
-assert "$verbose_run" "OK asserts on int equality OK asserts on int inequality OK asserts on record equality OK should never run 44"
+assert "$verbose_run" "OK asserts on int equality OK asserts on int inequality OK asserts on record equality OK should never run OK all successful tests are equivalent to a pass 54"
 
 
 # filtering automatically sets verbose flag too
@@ -28,7 +28,7 @@ assert "$filter_run" "OK asserts on record equality FAILED fails record equality
 # exclusion removes tests from run but DOESNT set verbose flag
 # Pending tests count as passes, this should probably change
 excluded_run=$(./bin/exampleTestSuite --exclude 'fail' | awk '/PASSED/ {print} ; END { print NR }')
-assert "$excluded_run" "ALL TESTS PASSED: 4/4 2"
+assert "$excluded_run" "ALL TESTS PASSED: 5/5 2"
 
 
 # exclusion is applied after filtering
@@ -37,7 +37,7 @@ assert "$exclude_filtered_run" "ALL TESTS PASSED: 1/1 7"
 
 
 default_run=$(./bin/exampleTestSuite | awk '/TESTS FAILED/ {print} ; END { print NR }')
-assert "$default_run" "TESTS FAILED: 4/8 20"
+assert "$default_run" "TESTS FAILED: 5/10 24"
 
 
 

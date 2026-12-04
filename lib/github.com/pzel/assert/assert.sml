@@ -8,14 +8,12 @@ signature ASSERT = sig
   val T : (unit -> assertion) -> tcase
   val Pending : string -> (unit -> assertion) -> tcase
   val succeed : string -> assertion
-  val fail : string -> assertion
-  val fail' : string -> string -> assertion
+  val flunk : string -> assertion
 
   val ==  : (''a * ''a)             -> assertion
   val === : (''a * ''a) -> ''a show -> assertion
   val eq  : ''a show -> (''a * ''a) -> assertion
   val equal : ('a * 'a -> bool) -> ('a show) -> ('a * 'a) -> assertion
-
 
   val =/=  : (''a * ''a)             -> assertion
   val =//= : (''a * ''a) -> ''a show -> assertion
@@ -26,6 +24,8 @@ signature ASSERT = sig
 
   val =?= : (''a * ''a) -> ''a
   val =??= : (''a * ''a) -> ''a show -> ''a
+
+  val all : (unit -> assertion) list -> assertion
 
   val runTest : tcase -> testresult
   val runTests : tcase list -> unit
@@ -39,8 +39,12 @@ end
 
 structure Assert = struct
 
-exception TestOK of string * string
-exception TestErr of string * string
+
+datatype Assertee = Pair of string * string
+                  | Message of string
+
+exception TestOK of Assertee
+exception TestErr of Assertee
 datatype assertion = RAISES of unit
 infixr 2 == ===
 infixr 2 =/= =//=
@@ -54,37 +58,34 @@ type 'a show = ('a -> string)
 datatype tcase = TC of (string * (unit -> assertion))
 
 fun succeed (msg : string) : assertion =
-  return (raise TestOK (msg, msg))
+  return (raise TestOK (Message msg))
 
-fun fail (msg : string) : assertion =
-  return (raise TestErr (msg, "~explicit fail~"))
-
-fun fail' (left : string) (right: string) : assertion =
-  return (raise TestErr (left, right))
+fun flunk (msg : string) : assertion =
+  return (raise TestErr (Message msg))
 
 fun It desc t = TC(desc, t)
 fun T t = TC("", t)
-fun Pending desc _ = TC(desc, fn () => succeed "~PENDING~")
+fun Pending desc _ = TC(desc, fn () => succeed "PENDING")
 
 fun eq show (left : ''a, right: ''a) : assertion =
   return (if left <> right
-          then raise TestErr (show left, show right)
-          else raise TestOK (show left, show right))
+          then raise TestErr (Pair(show left, show right))
+          else raise TestOK (Pair(show left, show right)))
 
 fun neq show (left : ''a, right: ''a) : assertion =
   return (if left = right
-          then raise TestErr (show left, show right)
-          else raise TestOK (show left, show right))
+          then raise TestErr (Pair (show left, show right))
+          else raise TestOK (Pair (show left, show right)))
 
 fun equal check show (left : 'a, right: 'a) : assertion =
   return (if not (check(left,right))
-          then raise TestErr (show left, show right)
-          else raise TestOK (show left, show right))
+          then raise TestErr (Pair (show left, show right))
+          else raise TestOK (Pair (show left, show right)))
 
 fun unequal check show (left : 'a, right: 'a) : assertion =
   return (if check(left,right)
-          then raise TestErr (show left, show right)
-          else raise TestOK (show left, show right))
+          then raise TestErr (Pair (show left, show right))
+          else raise TestOK (Pair (show left, show right)))
 
 fun showQuestionMark (_ : 'a) : string =
   "?"
@@ -106,22 +107,26 @@ fun (expected : exn) != (f : (unit -> 'z)) : assertion =
            handle e => let val (exp, got) = (exnMessage expected, exnMessage e);
                            fun fmt e = "exception "^ e;
                        in if exp = got
-                          then raise TestOK (fmt exp, fmt got)
-                          else raise TestErr (fmt exp, fmt got)
+                          then raise TestOK (Pair (fmt exp, fmt got))
+                          else raise TestErr (Pair (fmt exp, fmt got))
                        end);
    (* We ran left() without any errors, even though we expected them.
         This makes the current test case a failure. *)
-   raise TestErr (exnMessage expected, "~did not raise~"))
+   raise TestErr (Message ("failed to raise "^exnMessage expected)))
 
 
 fun (left : ''a) =??= (right: ''a) =
   fn show =>
      if left = right
      then left
-     else raise (TestErr ("=??= "^ show left, "=??= "^show right))
+     else raise TestErr (Pair("=??= "^ show left, "=??= "^show right))
 
 fun (left : ''a) =?= (right : ''a) : ''a =
-  ((left =??= right) (fn _ => "~values not equal~"))
+  (left =??= right) showQuestionMark
+
+fun all ls =
+  return(app (fn a => ignore(a ()) handle TestOK _ => ()) ls;
+         raise TestOK(Message "all passed"))
 
 fun runTest ((TC (desc,f)) : tcase) : testresult =
   let fun fmt (result, data) =
@@ -138,9 +143,11 @@ fun runTest ((TC (desc,f)) : tcase) : testresult =
          *)
         (fmt ("ERROR", "~BUG: testcase ran with no assertion~"), false)
   in (f (); sentinel)
-     handle TestOK(a,b) =>  (fmt ("OK",  "left:  "^a^"\n\tright: "^b), true)
-          | TestErr(a,b) => (fmt ("FAILED", "left:  "^a^"\n\tright: "^b), false)
-          | exn =>          (fmt ("ERROR", ppExn exn), false)
+     handle TestOK(Pair(a,b)) =>  (fmt ("OK",  "left:  "^a^"\n\tright: "^b), true)
+          | TestOK(Message m) =>  (fmt ("OK",  "msg:  <"^m^">\n"), true)
+          | TestErr(Pair(a,b)) => (fmt ("FAILED", "left:  "^a^"\n\tright: "^b), false)
+          | TestErr(Message m) => (fmt ("FAILED", "msg:  <"^m^">\n"), false)
+          | exn =>          (fmt ("INTERNAL ERROR (this is a bug!)", ppExn exn), false)
   end;
 
 

@@ -21,12 +21,9 @@ val passingTests = [
   It "asserts on record equality" (fn()=> {a=1} == {a=1}),
   It "succeeds explicitly" (fn()=> succeed "all good"),
   It "can assert multiple times in the test body" (
-    fn()=>
-       let val x = (2 =?= 2 + 0);
-           val y = (3 =?= x + 1);
-       in
-         x + y == 5
-       end),
+    fn()=> let val x = (2 =?= 2 + 0);
+               val y = (3 =?= x + 1);
+           in x + y == 5 end),
   It "can assert that a specific exception was raised" (
     fn()=>
        TestExn("hello") != (fn()=> raise TestExn("hello"))),
@@ -60,7 +57,7 @@ val failingTests = [
   It "fails int equality when not equal" (fn()=> 3 + 2 == 4),
   It "fails int inequality when equal" (fn()=> 2 + 2 =/= 4),
   It "fails record inequality when values differ" (fn()=> {a = "a", b=2} == {a = "A", b=2}),
-  It "can fail explicitly" (fn()=> fail "not good"),
+  It "can fail explicitly (flunk)" (fn()=> flunk "not good"),
   It "can fail assertion with a specific equality check and printer (int ref)" (
     fn()=> Assert.equal Opaque.== Opaque.toString (Opaque.x, Opaque.y)),
   It "can fail assertion with a specific unequality check and printer (int ref)" (
@@ -93,7 +90,7 @@ val failingTests = [
      (fn()=> TestExn("wrong message") != (fn()=> raise TestExn("hello"))),
    *)
   It "shows exception type" (fn()=> TestExn("Not this exception type") != (fn()=> hd [])),
-  T(fn()=> fail("this should never happen"))
+  T(fn()=> flunk("this should never happen"))
 ];
 
 val explicitShowFailingTests = [
